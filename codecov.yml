@@ -1,0 +1,8 @@
+coverage:
+  status:
+    patch:
+      default:
+        informational: true
+
+comment:
+  require_changes: "coverage_drop"

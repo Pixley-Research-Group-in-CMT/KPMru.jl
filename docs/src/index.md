@@ -95,7 +95,7 @@ frequency and then integrates a small optical spectrum.
 
 ## Optional GPU support
 
-These examples run on the CPU (central processing unit). Experimental
+These examples run on the CPU (central processing unit). Optional
 GPU (graphics processing unit) support uses CUDA.jl 5 for selected moment,
 DOS and longitudinal DC (direct current) calculations. Use a CPU-only
 session for derivatives, optical response and three-index moments.

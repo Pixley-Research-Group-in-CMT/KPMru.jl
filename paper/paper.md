@@ -74,7 +74,7 @@ The Kernel Polynomial Method is well established for computing spectral and resp
 
 * **Nonlinear Response (3D):** The package includes specialized routines (`KPMru.kpm_3d`) for frequency-dependent linear and nonlinear responses, such as the Circular Photogalvanic Effect (CPGE). This involves computing moments for three operators ($J_x, J_y, J_z$) and post-processing them (`KPMru.d_cpge`) to extract the second-order conductivity $\chi_{xyz}(\omega_1, \omega_2)$.
 
-The software automatically detects available hardware and offloads matrix-vector multiplications to a GPU if a compatible CUDA device is present (`KPMru.whichcore()`), ensuring efficient performance on modern clusters. Further memory can be saved by computing the matrix elements of $H$ and $\mathbf{J}$ on the fly, which is not implemented here.
+With `CUDA.jl` loaded and a functional GPU available (`KPMru.whichcore()`), `KPMru.jl` automatically offloads supported operations to the GPU. [CPU–GPU comparisons](https://github.com/Pixley-Research-Group-in-CMT/KPMru.jl#optional-gpu-support) cover sparse 1D and 2D moments, DOS and longitudinal DC calculations. Further memory can be saved by computing the matrix elements of $H$ and $\mathbf{J}$ on the fly, which is not implemented here.
 
 # Basic numerical benchmark
 
@@ -111,7 +111,7 @@ These applications demonstrate the package's capability to tackle cutting-edge p
 
 # AI usage disclosure
 
-GitHub Copilot was used to assist with updating CUDA-related code, improving tests and documentation, and polishing the manuscript for clarity and readability. The authors reviewed, edited, and validated all AI-assisted contributions and take full responsibility for the content of this publication.
+GitHub Copilot, Codex, Claude and Agy were used to assist with updating CUDA-related code, improving tests and documentation, and polishing the manuscript for clarity and readability. The authors reviewed, edited, and validated all AI-assisted contributions and take full responsibility for the content of this publication.
 
 # Acknowledgements
 

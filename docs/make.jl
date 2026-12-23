@@ -6,7 +6,13 @@ using Documenter
 
 makedocs(
     sitename = "KPMru",
+    format   = Documenter.HTML(edit_link="main"),
     modules  = [KPMru],
-    pages    = ["Home" => "index.md"],
+    pages    = [
+        "Getting started" => "index.md",
+        "How KPM works" => "theory.md",
+        "Tutorials" => "tutorials.md",
+        "API reference" => "api.md",
+    ],
     build    = joinpath("build", "dev"),
 )

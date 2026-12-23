@@ -84,7 +84,7 @@ function d_dc_cond(μ, a::Float64, E::Array{Float64, 1}; NC::Integer=0, kernel=J
         NC = min(size(μ)[1],NC)
     end
 
-    dσE = similar(E, Float64) * 0
+    dσE = zeros(Float64, length(E))
 
     #process μtilde
     μtilde = mu2D_apply_kernel_and_h(μ, NC, kernel)

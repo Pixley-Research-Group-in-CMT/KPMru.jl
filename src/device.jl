@@ -1,94 +1,42 @@
 using Random
 using SparseArrays
 using LinearAlgebra
-# using CUDA
-# using CUDA.CUSPARSE
 using Logging
 
-# function whichcore()
-#     if CUDA.has_cuda()
-#         println("GPU support for KPMru.jl is experimental..")
-#         return true
-#     end
-#     return false
-# end
-# whichcore()
+# Julia loads the extension only when both packages have been loaded.
+function _cuda_extension()
+    ext = Base.get_extension(@__MODULE__, :KPMruCUDAExt)
+    return ext !== nothing && ext.available() ? ext : nothing
+end
 
 """
-Report whether GPU support is active.
-
-Base package defaults to CPU-only behavior; CUDA-specific activation is provided
-by the optional package extension in `ext/KPMruCUDAExt.jl`.
+Return true when the CUDA extension is loaded and a GPU is available.
 """
-whichcore() = false
+whichcore() = _cuda_extension() !== nothing
 
-
-#function maybe_to_device(x::Union{SparseMatrixCSC, CuSparseMatrixCSC}, expect_eltype=dt_num)
-function maybe_to_device(x::SparseMatrixCSC, expect_eltype=dt_num)
-    if !(eltype(x) <: expect_eltype)
-        @warn "element type $(eltype(x)) is not in expect_eltype=$(expect_eltype). Not casting, though."
+function maybe_to_device(x::Union{Array, SparseMatrixCSC}, expect_eltype=nothing)
+    ext = _cuda_extension()
+    if ext !== nothing
+        return ext.to_device(x, expect_eltype)
     end
-
-    # if CUDA.has_cuda()
-    #     if (typeof(x) <: CuSparseMatrixCSC)
-    #         return x
-    #     else
-    #         return CuSparseMatrixCSC{eltype(x)}(x)
-    #     end
-    # else
-    #     return x
-    # end
+    if !(eltype(x) <: something(expect_eltype, dt_num))
+        @warn "Unexpected element type $(eltype(x)). Leaving the CPU array unchanged."
+    end
     return x
 end
 
-# function maybe_to_device(x::Union{Array, CuArray}, expect_eltype=dt_num)
-function maybe_to_device(x::Array, expect_eltype=dt_num)
-    if !(eltype(x) <: expect_eltype)
-        @warn "element type $(eltype(x)) is not in expect_eltype=$(expect_eltype). Not casting, though."
-    end
+maybe_to_device(x::SubArray, expect_eltype=dt_num) = x
+maybe_to_host(x::Union{Array, SparseMatrixCSC, SubArray, Number}) = x
 
-    # if CUDA.has_cuda()# && eltype(x).isbitstype
-    #     if (typeof(x) <: CuArray)
-    #         return x
-    #     else
-    #         return CuArray{eltype(x)}(x)
-    #     end
-    # else
-    #     return x
-    # end
-    return x
+function maybe_on_device_rand(args...)
+    ext = _cuda_extension()
+    return ext === nothing ? rand(args...) : ext.CUDA.rand(args...)
 end
 
-
-maybe_to_device(x::SubArray, expect_eltype=dt_num) = x # Pushing SubArray to GPU is bad for current CUDA stack.
-
-maybe_to_host(x::Array) = x
-maybe_to_host(x::SparseMatrixCSC) = x
-# maybe_to_host(x::CuArray) = Array(x)
-# maybe_to_host(x::CuSparseMatrixCSC) = SparseMatrixCSC(x)
-maybe_to_host(x::SubArray) = x
-maybe_to_host(x::Number) = x
-
-# function maybe_on_device_rand(args...)
-#     if CUDA.has_cuda()
-#         return CUDA.rand(args...)
-#     else
-#         return rand(args...)
-#     end
-# end
-
-
-# function maybe_on_device_zeros(args...)
-#     if CUDA.has_cuda()
-#         return CUDA.zeros(args...)
-#     else
-#         return zeros(args...)
-#     end
-# end
-maybe_on_device_rand(args...) = rand(args...)
-maybe_on_device_zeros(args...) = zeros(args...)
-
+function maybe_on_device_zeros(args...)
+    ext = _cuda_extension()
+    return ext === nothing ? zeros(args...) : ext.CUDA.zeros(args...)
+end
 
 on_host_rand(args...) = rand(args...)
 on_host_zeros(args...) = zeros(args...)
-

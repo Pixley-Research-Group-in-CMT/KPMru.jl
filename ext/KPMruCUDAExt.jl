@@ -1,81 +1,36 @@
-__precompile__(false)
 module KPMruCUDAExt
 
 using KPMru
 using CUDA
 using CUDA.CUSPARSE
 using SparseArrays
-import LinearAlgebra: mul! 
 using LinearAlgebra
 
-function KPMru.whichcore()
-    if CUDA.has_cuda()
-        println("GPU support for KPMru.jl is experimental..")
-        return true
-    end
-    return false
+available() = CUDA.functional() && !isempty(CUDA.devices())
+device_type(x, T) = T === nothing || !isconcretetype(T) ? eltype(x) : T
+to_device(x::SparseMatrixCSC, T) = CuSparseMatrixCSR{device_type(x, T)}(x)
+to_device(x::Array, T) = CuArray{device_type(x, T)}(x)
+
+function KPMru.maybe_to_device(x::CuArray, T=nothing)
+    return device_type(x, T) === eltype(x) ? x : T.(x)
 end
 
-function KPMru.maybe_to_device(x::SparseMatrixCSC, expect_eltype=nothing)
-    if !(eltype(x) <: KPMru.dt_num)
-        @warn "element type $(eltype(x)) is not in expect_eltype=$(expect_eltype). Not casting, though."
-    end
-    if expect_eltype === nothing
-        expect_eltype = eltype(x)
-    end
-
-    if CUDA.has_cuda()
-        # convert CPU CSC -> GPU CSR (CuSparse)
-        return CuSparseMatrixCSR{expect_eltype}(x)
-    end
-    return x
-end
-
-function KPMru.maybe_to_device(x::CuSparseMatrixCSR, expect_eltype=nothing)
-    return x
-end
-
-function KPMru.maybe_to_device(x::Array, expect_eltype=nothing)
-    if !(eltype(x) <: KPMru.dt_num)
-        @warn "element type $(eltype(x)) is not in expect_eltype=$(expect_eltype). Not casting, though."
-    end
-    if expect_eltype === nothing
-        expect_eltype = eltype(x)
-    end
-
-    if CUDA.has_cuda()
-        return CuArray{expect_eltype}(x)
-    end
-    return x
-end
-
-function KPMru.maybe_to_device(x::CuArray, expect_eltype=nothing)
-    return x
+function KPMru.maybe_to_device(x::CuSparseMatrixCSR, T=nothing)
+    device_type(x, T) === eltype(x) && return x
+    y = similar(x, T)
+    nonzeros(y) .= nonzeros(x)
+    return y
 end
 
 KPMru.maybe_to_host(x::CuArray) = Array(x)
-KPMru.maybe_to_host(x::CuSparseMatrixCSC) = SparseMatrixCSC(x)
-
-function KPMru.maybe_on_device_rand(args...)
-    if CUDA.has_cuda()
-        return CUDA.rand(args...)
-    end
-    return rand(args...)
-end
-
-function KPMru.maybe_on_device_zeros(args...)
-    if CUDA.has_cuda()
-        return CUDA.zeros(args...)
-    end
-    return zeros(args...)
-end
+KPMru.maybe_to_host(x::Union{CuSparseMatrixCSC, CuSparseMatrixCSR}) = SparseMatrixCSC(x)
 
 # --- CUDA-specialized algorithm overloads (kept out of CPU default path) ---
 
 function KPMru.chebyshevT_xn(x_grid::CuArray{T, 1} where {T <: KPMru.dt_num}, n_grid::CuArray{Int64, 1})
     Nx = length(x_grid)
     Nn = length(n_grid)
-    T_xn = KPMru.maybe_on_device_zeros(Nx, Nn)
+    T_xn = similar(x_grid, Nx, Nn)
     @cuda threads=(16, 16) blocks=(8, 8) chebyshevT_xn_cuda!(x_grid, n_grid, T_xn, Nx, Nn)
     return T_xn
 end
@@ -113,22 +68,14 @@ function chebyshev_lin_trans_cuda!(x_grid, n_grid, mu_tilde, Nx, Nn, y)
 end
 
 function KPMru.chebyshev_iter(H,
-                        ψall::Union{Array{T, 2}, CuArray{T, 2}} where T,
-                        n::Int64)
-    for i in 3:n
-        KPMru.chebyshev_iter_single(H, ψall, i-2, i-1, i)
-    end
-end
-
-function KPMru.chebyshev_iter(H,
-                        ψviews::Array{T} where {T <: Union{CuArray, SubArray}},
+                        ψviews::Array{T} where {T <: CuArray},
                         n::Int64)
     for i in 3:n
         KPMru.chebyshev_iter_single(H, ψviews[i-2], ψviews[i-1], ψviews[i])
     end
 end
 
-function KPMru.chebyshev_iter_single(H, V_all::Union{Array, SubArray, CuArray}, i_pp_in::Int64, i_p_in::Int64)
+function KPMru.chebyshev_iter_single(H, V_all::CuArray, i_pp_in::Int64, i_p_in::Int64)
     V_p_in = @view V_all[:, :, i_p_in]
     V_out = @view V_all[:, :, i_pp_in]
     KPMru.chebyshev_iter_single(H, V_out, V_p_in)
@@ -140,7 +87,7 @@ function KPMru.chebyshev_iter_single(H, V_pp_in::CuArray, V_p_in::CuArray)
     return nothing
 end
 
-function KPMru.chebyshev_iter_single(H, V_all::Union{Array, SubArray, CuArray}, i_pp_in::Int64, i_p_in::Int64, i_out::Int64)
+function KPMru.chebyshev_iter_single(H, V_all::CuArray, i_pp_in::Int64, i_p_in::Int64, i_out::Int64)
     (@view V_all[:, :, i_out]) .= (@view V_all[:, :, i_pp_in])
     KPMru.chebyshev_iter_single(H, V_all, i_out, i_p_in)
 end
@@ -151,14 +98,7 @@ function KPMru.chebyshev_iter_single(H, V_pp_in::CuArray, V_p_in::CuArray, V_out
 end
 
 function KPMru.chebyshev_iter_wrap(H,
-                             ψall::Union{Array{T, 2}, CuArray{T, 2}} where T,
-                             n::Int64)
-    KPMru.chebyshev_iter_single(H, ψall, n - 1, n, 1)
-    KPMru.chebyshev_iter_single(H, ψall, n, 1, 2)
-end
-
-function KPMru.chebyshev_iter_wrap(H,
-                             ψviews::Array{T} where {T <: Union{CuArray, SubArray}},
+                             ψviews::Array{T} where {T <: CuArray},
                              n::Int64)
     KPMru.chebyshev_iter_single(H, ψviews[n-1], ψviews[n], ψviews[1])
     KPMru.chebyshev_iter_single(H, ψviews[n], ψviews[1], ψviews[2])
@@ -169,8 +109,9 @@ function KPMru.broadcast_dot_reduce_avg_2d_1d!(target::Union{Array, SubArray},
                                              Vr::CuArray{T, 2} where T,
                                              NR::Int64, NCcols::Int64;
                                              NC0::Int64=1, NCstep::Int64=1)
-    target[NC0:NCstep:NCcols] .= dot.(Vls[NC0:NCstep:NCcols], [Vr])
-    target ./= NR
+    for i in NC0:NCstep:NCcols
+        target[i] = dot(Vls[i], Vr) / NR
+    end
     return nothing
 end
 
@@ -198,20 +139,16 @@ function KPMru.broadcast_dot_1d_1d!(target::Union{Array, SubArray},
     return nothing
 end
 
-ArrTypes = Union{Array, SubArray, CuArray}
 function KPMru.broadcast_dot_1d_1d!(target::Union{Array, SubArray},
-                              Vl_arr::Array{T} where {T <: ArrTypes},
-                              Vr_arr::Array{T} where {T <: ArrTypes};
+                              Vl_arr::Array{T} where {T <: CuArray},
+                              Vr_arr::Array{T} where {T <: CuArray};
                               alpha::Number=1.0,
-                              beta::Union{Number, T} where {T <: ArrTypes}=0.0)
+                              beta=0.0)
     target .= dot.(Vl_arr, Vr_arr)
     target .*= alpha
     target .+= KPMru.maybe_to_host(beta)
     return nothing
 end
-
-KPMru.Γnm_cu(n::Int64,m::Int64,ε) = ((ε - 1.0im * m * sqrt(1 - ε^2)) * exp(1.0im * m * CUDA.acos(ε)) * KPMru.chebyshevT_cu(n, ε)+
-                                    (ε + 1.0im * n * sqrt(1 - ε^2)) * exp(-1.0im * n * CUDA.acos(ε)) * KPMru.chebyshevT_cu(m, ε))
 
 function KPMru.Γnmμnmαβ(μtilde::CuArray, ε::Float64, NC::Int64)
     temp_result = copy(μtilde)

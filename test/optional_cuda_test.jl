@@ -4,6 +4,7 @@ using SparseArrays
 const PROJECT_TOML_TEXT = read(joinpath(@__DIR__, "..", "Project.toml"), String)
 
 @testset "optional CUDA defaults" begin
+    @test Base.get_extension(KPMru, :KPMruCUDAExt) === nothing
     @test KPMru.whichcore() == false
 
     a = [1.0, 2.0]

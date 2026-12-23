@@ -4,13 +4,6 @@ dt_real = Float64
 dt_cplx = ComplexF64
 dt_num = Union{Float64, ComplexF64}
 
-try
-	import CUDA
-        include(joinpath(@__DIR__, "..", "ext", "KPMruCUDAExt.jl"))
-catch
-	# CUDA not available — leave CUDA extension unloaded
-end
-
 include("device.jl")
 
 include("utils/Utils.jl")

@@ -661,9 +661,11 @@ function kpm_2d!(
     #    println("Jα and Jβ are identical. using m <-> n symmetry.")
     #end
 
-    H = maybe_to_device(H)
-    Jα = maybe_to_device(Jα)
-    Jβ = maybe_to_device(Jβ)
+    # cuSPARSE requires operator and workspace element types to match.
+    T = whichcore() ? eltype(ψ0r) : nothing
+    H = maybe_to_device(H, T)
+    Jα = maybe_to_device(Jα, T)
+    Jβ = maybe_to_device(Jβ, T)
 
     # generate all views
     ψall_l_views = map(x -> view(ψall_l, :, :, x), 1:arr_size)

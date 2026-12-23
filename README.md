@@ -2,7 +2,7 @@
 
 Kernel Polynomial Method (KPM) calculations for tight-binding Hamiltonians: density
 of states, DC conductivity, and linear and nonlinear optical response, with
-optional CUDA acceleration.
+experimental CUDA support.
 
 [![Build Status](https://github.com/Pixley-Research-Group-in-CMT/KPMru.jl/actions/workflows/ci.yml/badge.svg)](https://github.com/Pixley-Research-Group-in-CMT/KPMru.jl/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/Pixley-Research-Group-in-CMT/KPMru.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/Pixley-Research-Group-in-CMT/KPMru.jl)
@@ -139,13 +139,24 @@ julia> using KPMru
 julia> KPMru.whichcore()
 ```
 
-`CUDA.functional(true)` checks CUDA availability and prints diagnostics on failure.
-Loading CUDA and KPMru enables the optional extension; `KPMru.whichcore()` should
-report `true` when the extension is active and CUDA is functional. This diagnostic
-is separate from the CPU examples above.
+Loading both packages in either order activates the extension. KPMru uses
+the CPU when CUDA is absent or no usable device is visible. Start a fresh
+session without loading CUDA to run the CPU examples above.
 
-GPU support is experimental. The current test suite and CI validate CPU behavior;
-GPU numerical execution has not yet been validated by a dedicated GPU test suite.
+GPU support is experimental. The [opt-in CUDA tests](test/cuda/runtests.jl)
+compare sparse `kpm_1d` and `kpm_2d` moments, DOS and longitudinal DC response
+against CPU results and small-system spectral sums. The GPU handles the
+Chebyshev recurrence, DOS reconstruction and the `d_dc_cond` kernel at
+`dE_order=0`. Moment outputs and the final `dc_cond_single` sum reside on
+the CPU. Use a CPU-only session for derivatives, optical response, 3D
+moments and CPGE. Performance depends on the workload.
+
+To run the checks from the repository root on an NVIDIA GPU, use
+
+```sh
+julia --project=test/cuda -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
+julia --project=test/cuda test/cuda/runtests.jl
+```
 
 To query whether GPU support is active in the current session:
 
@@ -154,6 +165,33 @@ KPMru.whichcore()
 ```
 
 Without CUDA loaded, this returns `false` and calculations run on the CPU.
+
+### Example benchmark for 1D moments
+
+On a 512 × 512 periodic square lattice (262,144 sites, 1,048,576 nonzeros),
+`kpm_1d` computed 256 moments with 32 seeded random-phase vectors in
+`ComplexF64`. The GPU was **6.04× faster** for this workload.
+
+| Device | Median | Range over five runs |
+|---|---:|---:|
+| AMD Ryzen Threadripper PRO 3975WX (32 Julia threads, 1 BLAS thread) | 4.1955 s | 4.1572–4.2202 s |
+| NVIDIA RTX A6000 (48 GB, one GPU) | 0.6943 s | 0.6942–0.6953 s |
+
+The [benchmark](test/cuda/benchmark.jl) runs each backend in a fresh process
+with two full warm-ups. The CPU parallelizes the recurrence over vectors
+and computes dot products serially. Timings exclude input generation and include GPU
+transfers, sparse conversion, synchronization and returning moments to the
+host. Julia reported zero compilation time in all ten timed calls. The largest
+absolute CPU–GPU moment difference was 5.55e-16.
+
+We used Julia 1.13.5, CUDA.jl 5.11.3 and NVIDIA driver 580.196.07 on Linux.
+After the CUDA test setup above, run the command below. CPU IDs 0–31 cover
+one hardware thread per physical core on this machine. Adjust or omit
+`taskset` elsewhere.
+
+```sh
+CUDA_VISIBLE_DEVICES=0 OPENBLAS_NUM_THREADS=1 taskset -c 0-31 julia --startup-file=no --project=test/cuda test/cuda/benchmark.jl
+```
 
 ## Previous package name
 

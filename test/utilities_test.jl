@@ -22,12 +22,16 @@ using Statistics
     @test KPMru.fermiFunctions(; E_f=0, beta=Inf).([-1.0,0.0,1.0]) == [1.0,0.5,0.0]
     V = ComplexF64[1 2; 2 -1; 4 3]
     centered = copy(V)
-    KPMru.normalize_by_col(centered, 2)
+    @test KPMru.normalize_by_col === KPMru.normalize_by_col!
+    KPMru.normalize_by_col!(centered, 2)
     @test vec(sum(centered; dims=1)) ≈ zeros(2) atol=1e-15
     @test [norm(centered[:,i]) for i in 1:2] ≈ ones(2)
     uncentered = copy(V)
-    KPMru.normalize_by_col(uncentered, 2; centering=false)
+    KPMru.normalize_by_col!(uncentered, 2; centering=false)
     @test uncentered ≈ hcat([V[:,i]/norm(V[:,i]) for i in 1:2]...)
+    legacy = copy(V)
+    KPMru.normalize_by_col(legacy, 2; centering=false)
+    @test legacy ≈ uncentered
     Q = KPMru.gram_schmidt(V)
     @test Q'Q ≈ Matrix{ComplexF64}(I,2,2) atol=1e-14
     @test V == ComplexF64[1 2; 2 -1; 4 3]

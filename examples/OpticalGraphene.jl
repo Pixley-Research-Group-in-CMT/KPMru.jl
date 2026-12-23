@@ -39,7 +39,7 @@ NR = 10
 NH = H_norm.n
 mu_2d_yy = zeros(ComplexF64, NC, NC)
 psi_in_l = exp.(2pi * 1im * rand(NH, NR));
-KPMru.normalize_by_col(psi_in_l, NR)
+KPMru.normalize_by_col!(psi_in_l, NR)
 psi_in_r = psi_in_l
 @time KPMru.kpm_2d!(H_norm, Jy, Jy, NC, NR, NH, mu_2d_yy, psi_in_l, psi_in_r; verbose=1);
 

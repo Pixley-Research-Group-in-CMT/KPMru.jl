@@ -22,7 +22,7 @@ NH=H_norm.n
 Gamma = zeros(ComplexF64, NC, NC, NC)
 
 psi_in_l = exp.(2pi * 1im * rand(H_norm.n, NR));
-KPMru.normalize_by_col(psi_in_l, NR; centering=false)
+KPMru.normalize_by_col!(psi_in_l, NR; centering=false)
 psi_in_r = psi_in_l
 
 KPMru.kpm_3d!(H_norm, Jx, Jx, Jx, NC, NR, NH, Gamma, psi_in_l, psi_in_r)

@@ -50,8 +50,11 @@ function calculate(s, energies, a)
         @test work isa CUDA.CuArray{ComplexF64,3}
         work[:, :, 1] = psi
         mul!(view(work, :, :, 2), H, psi)
-        KPMru.chebyshev_iter_single(H, work, 1, 2, 3)
+        KPMru.chebyshev_iter_single!(H, work, 1, 2, 3)
         compare("GPU recurrence", Array(work)[:, :, 3], s.T[3])
+        # Legacy calls must still dispatch to the CUDA extension.
+        KPMru.chebyshev_iter_single(H, work, 2, 3, 1)
+        compare("GPU legacy recurrence", Array(work)[:, :, 1], s.T[4])
         target = fill(2.0 + 0im, 3)
         KPMru.broadcast_dot_reduce_avg_2d_1d!(target, [psi, psi, psi], psi, NH, 3; NC0=2, NCstep=2)
         @test target == [2, 1, 2]

@@ -190,7 +190,7 @@ Hn = Ham / a
 NC = 32; NR = 2
 mu2d = zeros(ComplexF64, NC, NC)
 psi = exp.(2π*1im*rand(size(Hn, 1), NR))
-KPMru.normalize_by_col(psi, NR)
+KPMru.normalize_by_col!(psi, NR)
 KPMru.kpm_2d!(Hn, Jy, Jy, NC, NR, size(Hn, 1), mu2d, psi, psi)
 
 # compute a sample optical conductivity (2D contribution) at ω=0.5
@@ -251,7 +251,7 @@ NR = 2
 NH = size(H_norm, 1)
 mu_2d_yy = zeros(ComplexF64, NC, NC)
 psi_in_l = exp.(2pi * 1im * rand(NH, NR));
-KPMru.normalize_by_col(psi_in_l, NR)
+KPMru.normalize_by_col!(psi_in_l, NR)
 psi_in_r = psi_in_l
 KPMru.kpm_2d!(H_norm, Jy, Jy, NC, NR, NH, mu_2d_yy, psi_in_l, psi_in_r);
 

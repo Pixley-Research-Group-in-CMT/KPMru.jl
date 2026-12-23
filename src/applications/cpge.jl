@@ -2,6 +2,18 @@ using QuadGK # numerical integral
 using FastGaussQuadrature # numerical integral - non adaptive
 using Logging
 
+"""
+    cpge(Gamma, NC, ω; beta=Inf, E_f=0.0, kernel=JacksonKernel, δ=1e-5, Ω=ω/20)
+
+Return the complex circular photogalvanic contribution from an `NC × NC × NC`
+moment tensor, applying `kernel` and Chebyshev normalization on each axis.
+Use rescaled frequencies `ω₁ = ω`, `ω₂ = Ω - ω` with nonzero `ω` and
+`abs(Ω/ω) < 0.1`. Pass `Float64` rescaled Fermi energy `E_f` and inverse
+temperature `beta` (`Inf` at zero temperature). The result includes `im*Ω/(ω₁*ω₂)`.
+The sum uses edge cutoff `δ` and retains the Gauss–Chebyshev weight
+`1/sqrt(1-ϵ²)`, unlike the default `quadgk` integrals. Physical normalization
+remains unverified.
+"""
 function cpge(Gamma, NC, ω; beta=Inf, E_f=0.0, kernel=JacksonKernel, δ=1e-5, Ω=ω/20)
     # Equation 45, last term
     # Gamma is calculated using Hamiltonian that is
@@ -40,9 +52,14 @@ function cpge(Gamma, NC, ω; beta=Inf, E_f=0.0, kernel=JacksonKernel, δ=1e-5, �
 end
 
 """
-- beta : Inf is zero temperature. beta = 1/T.
+    Λnmp(nmp, ω₁, ω₂; E_f=0.0, beta=Inf, δ=1e-5, λ=0.0, quad=f -> quadgk(f, -1+δ, 1-δ))
 
-- E_f : Fermi energy. Between -1 and 1 because Hamiltonian is normalized. 
+Return the complex Fermi-weighted integral of the three Green function
+and delta products for zero-based orders `(n, m, p)`. Use rescaled band
+units for both frequencies, broadening `λ` and Fermi energy `E_f`, and
+reciprocal units for `beta` (`Inf` at zero temperature). Pass `Float64`
+occupation parameters. `δ` masks each factor near the band edges.
+`quad(f)` supplies `(integral, error)` and the error estimate is discarded.
 """
 function Λnmp(nmp, ω₁, ω₂; E_f=0.0, beta=Inf, δ=1e-5, λ=0.0, quad=(f->quadgk(f, -1+δ, 1-δ)))
     # Equation 43, Ω = ω1 + ω2, expecting Ω -> 0
@@ -72,6 +89,20 @@ end
 
 
 
+"""
+    d_cpge(Gamma, NC, ω₁::Float64, ω₂::Float64, ϵ::Float64; δ=1e-5, λ=0.0, kernel=JacksonKernel)
+    d_cpge(Gamma, NC, ω₁, ω₂; E_f=0.0, beta=Inf, δ=1e-5, λ=0.0, kernel=JacksonKernel, N_int=2NC, e_range=[-1.0, 1.0])
+
+Contract an `NC × NC × NC` moment tensor with the kernel-weighted CPGE
+integrand. The complex scalar excludes occupation and response prefactors.
+Use rescaled energies, `Float64` frequencies, broadening `λ` and edge cutoff
+`δ`. Keep `ϵ` inside `(-1, 1)` and avoid shifted endpoints when `λ=0`.
+
+Without `ϵ`, return `(energies, values)` as two `1 × N_int` matrices at
+uniform bin midpoints between the two `e_range` limits. The grid method
+computes occupations using `Float64` inputs `E_f` and `beta` but never
+applies them. Each energy requires cubic workspace in `NC`.
+"""
 function d_cpge(Gamma, NC, ω₁, ω₂; E_f=0.0, beta=Inf, δ=1e-5, λ=0.0, kernel=JacksonKernel, N_int=NC*2, e_range=[-1.0, 1.0])
     ϵ_grid = collect((((0.5:N_int))/N_int * (e_range[2]-e_range[1]) .+ e_range[1])')
 
@@ -144,6 +175,14 @@ function d_cpge(Gamma, NC, ω₁::Float64, ω₂::Float64, ϵ::Float64; δ=1e-5,
 end
 
 
+"""
+    gn_A(ϵ, n, λ=0.0, δ=1e-5)
+
+Return the complex advanced Green function coefficient of Chebyshev order
+`n ≥ 0` at `ϵ - im*λ`. Energy and broadening use rescaled band units.
+The mask `abs(ϵ) < 1-δ` is applied after division, so avoid `ϵ = ±1`
+when `λ=0`.
+"""
 function gn_A(ϵ, n, λ=0.0, δ=1e-5)
     # Equation 36 ctrl+k j3
     # λ is soft cutoff, δ is hard cutoff
@@ -152,6 +191,14 @@ function gn_A(ϵ, n, λ=0.0, δ=1e-5)
     return numerator / denominator * (abs(ϵ) < 1-δ)
 end
 
+"""
+    gn_R(ϵ, n, λ=0.0, δ=1e-5)
+
+Return the complex retarded Green function coefficient of Chebyshev order
+`n ≥ 0` at `ϵ + im*λ`. Energy and broadening use rescaled band units.
+The mask `abs(ϵ) < 1-δ` is applied after division, so avoid `ϵ = ±1`
+when `λ=0`.
+"""
 function gn_R(ϵ, n, λ=0.0, δ=1e-5)
     # Equation 36 ctrl+k j3
     # λ is soft cutoff, δ is hard cutoff
@@ -160,6 +207,14 @@ function gn_R(ϵ, n, λ=0.0, δ=1e-5)
     return numerator / denominator * (abs(ϵ) < 1-δ)
 end
 
+"""
+    Δn(ϵ, n, δ=1e-5)
+
+Return the spectral delta coefficient `2cos(n*acos(ϵ))/(π*sqrt(1-ϵ^2))`
+for Chebyshev order `n ≥ 0` and rescaled real energy `-1 < ϵ < 1`.
+The mask `abs(ϵ) < 1-δ` follows evaluation, so it cannot prevent division
+by zero at the endpoints or real-domain errors outside the band.
+"""
 function Δn(ϵ, n, δ=1e-5)
     # Equation 35 ctrl+k D*
     numerator = 2 * cos(n * acos(ϵ))

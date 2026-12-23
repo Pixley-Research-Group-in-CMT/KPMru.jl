@@ -5,13 +5,13 @@ using Zygote
 """
 $(METHODLIST)
 
-Calculate DOS for a fermi energy grid spanning `E_range` with `N_tilde` total points.
+Calculate DOS for a fermi energy grid spanning `E_range` with `N_tilde + 1` points.
 If `E_range` is not set,  automatically set it to be sightly smaller than full size.
-Otherwise an explicit array of `E_grid` can be passed in. Don't do both.
+Otherwise pass `E_grid` with `N_tilde=length(E_grid)`. Don't do both.
 
-Either a) pass in a 1d array as moment and  as normalization factor; 
+Either a) pass in a moment vector and the Hamiltonian scale,
 or b) pass in a Hamiltonian that is rescaled with an optional keyword
-`rescale_factor` that default to 1.
+`fix_normalization` (default 0 estimates the scale automatically).
 
 - `H_rescale_factor` is the normalization of H. Needed when μ is passed.
 

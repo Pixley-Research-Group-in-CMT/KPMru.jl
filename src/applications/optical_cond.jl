@@ -1,7 +1,11 @@
 """
-- beta : Inf is zero temperature. beta = 1/T.
+    Λn(ntuple; E_f=0.0, beta=Inf, δ=1e-5, λ=0.0, quad=f -> quadgk(f, -1+δ, 1-δ))
 
-- E_f : Fermi energy. Between -1 and 1 because Hamiltonian is normalized. 
+Integrate `Δn` for the zero-based order in `(n,)` against the Fermi occupation.
+Use a `Float64` Fermi energy `E_f` in rescaled band units and inverse temperature
+`beta` in reciprocal units (`Inf` for zero temperature). `δ` excludes the band
+edges. `λ` is unused. `quad(f)` must return `(integral, error)`. Only the
+scalar integral is returned.
 """
 function Λn(ntuple; E_f=0.0, beta=Inf, δ=1e-5, λ=0.0, quad=(f->quadgk(f, -1+δ, 1-δ)))
     # Equation 41, 
@@ -23,6 +27,16 @@ function Λn(ntuple; E_f=0.0, beta=Inf, δ=1e-5, λ=0.0, quad=(f->quadgk(f, -1+�
     return I
 end
 
+"""
+    Λnm(nm, ω; E_f=0.0, beta=Inf, δ=1e-5, λ=0.0, quad=f -> quadgk(f, -1+δ, 1-δ))
+
+Return the complex Fermi-weighted integral for zero-based orders `(n, m)`.
+The retarded and advanced terms sample energies shifted by `+ω` and `-ω`.
+Use rescaled energies for `ω`, `E_f` and broadening `λ`, and reciprocal units
+for `beta` (`Inf` for zero temperature). Pass `Float64` occupation parameters.
+`δ` cuts off each spectral factor near the edges. `quad(f)` supplies
+`(integral, error)` and the error estimate is discarded.
+"""
 function Λnm(nm, ω; E_f=0.0, beta=Inf, δ=1e-5, λ=0.0, quad=(f->quadgk(f, -1+δ, 1-δ)))
     # Equation 42, 
     # The integral will cover [-1+δ, 1-δ], where Fermi energy is taken care of by fermi function.
@@ -48,6 +62,18 @@ function Λnm(nm, ω; E_f=0.0, beta=Inf, δ=1e-5, λ=0.0, quad=(f->quadgk(f, -1+
     return I
 end
 
+"""
+    optical_cond1(Gamma, NC, ω; beta=Inf, E_f=0.0, kernel=JacksonKernel, δ=1e-5, Ω=ω/20)
+
+Return the complex one-index optical contribution from a length-`NC` moment
+vector. Each order receives `kernel(n, NC)` and its Chebyshev normalization.
+Use nonzero `ω` and `Float64` Fermi energy `E_f` in rescaled band units,
+and `Float64` inverse temperature `beta` (`Inf` at zero temperature).
+The result includes `-im/ω`. `Ω` is unused.
+The sum uses edge cutoff `δ` and retains the Gauss–Chebyshev weight
+`1/sqrt(1-ϵ²)`, unlike the default `quadgk` integrals. Physical normalization
+remains unverified.
+"""
 function optical_cond1(Gamma, NC, ω; beta=Inf, E_f=0.0, kernel=JacksonKernel, δ=1e-5, Ω=ω/20)
     # Equation 44, last term
     # Gamma is calculated using Hamiltonian that is
@@ -72,6 +98,16 @@ function optical_cond1(Gamma, NC, ω; beta=Inf, E_f=0.0, kernel=JacksonKernel, �
     return -1im * sum(Gamma_tilde) / ω
 end
 
+"""
+    d_optical_cond1(Gamma, NC, ϵ::Float64; δ=1e-5, λ=0.0, kernel=JacksonKernel)
+    d_optical_cond1(Gamma, NC; δ=1e-5, λ=0.0, kernel=JacksonKernel, N_int=2NC, e_range=[-1.0, 1.0])
+
+Contract a length-`NC` moment vector with kernel-weighted `Δn` at rescaled
+energy `ϵ`. The complex scalar excludes occupation and conductivity prefactors.
+`δ` masks band edges and `λ` is unused. Without `ϵ`, return `(energies, values)`
+as two `1 × N_int` matrices at equally spaced bin midpoints between the two
+`e_range` limits. Keep energies inside `(-1, 1)` for real `acos` and finite denominators.
+"""
 function d_optical_cond1(Gamma, NC; δ=1e-5, λ=0.0, kernel=JacksonKernel, N_int=NC*2, e_range=[-1.0, 1.0])
     
     ϵ_grid = collect((((0.5:N_int))/N_int * (e_range[2]-e_range[1]) .+ e_range[1])')
@@ -108,6 +144,18 @@ function d_optical_cond1(Gamma, NC, ϵ::Float64; δ=1e-5, λ=0.0, kernel=Jackson
 end
 
 
+"""
+    optical_cond2(Gamma, NC, ω; beta=Inf, E_f=0.0, kernel=JacksonKernel, δ=1e-5, Ω=ω/20)
+
+Return the complex two-index optical contribution from an `NC × NC` moment
+matrix, applying `kernel` and Chebyshev normalization along both axes.
+Use nonzero `ω` and `Float64` Fermi energy `E_f` in rescaled band units,
+and `Float64` inverse temperature `beta` (`Inf` at zero temperature).
+The result includes `-im/ω`. `Ω` is unused.
+The sum uses edge cutoff `δ` and retains the Gauss–Chebyshev weight
+`1/sqrt(1-ϵ²)`, unlike the default `quadgk` integrals. Physical normalization
+remains unverified.
+"""
 function optical_cond2(Gamma, NC, ω; beta=Inf, E_f=0.0, kernel=JacksonKernel, δ=1e-5, Ω=ω/20)
     # Equation 44, last term
     # Gamma is calculated using Hamiltonian that is
@@ -134,6 +182,17 @@ end
 
 
 
+"""
+    d_optical_cond2(Gamma, NC, ω::Float64, ϵ::Float64; δ=1e-5, λ=0.0, kernel=JacksonKernel)
+    d_optical_cond2(Gamma, NC, ω; δ=1e-5, λ=0.0, kernel=JacksonKernel, N_int=2NC, e_range=[-1.0, 1.0])
+
+Contract an `NC × NC` moment matrix with kernel-weighted retarded and advanced
+terms at `ϵ ± ω`. The complex scalar excludes occupation and conductivity
+prefactors. Use rescaled energies, `Float64` frequency, broadening `λ` and
+edge cutoff `δ`. Without `ϵ`, return `(energies, values)` as two `1 × N_int`
+matrices at uniform bin midpoints between the two `e_range` limits.
+Keep `ϵ` inside `(-1, 1)` and avoid shifted endpoints when `λ=0`.
+"""
 function d_optical_cond2(Gamma, NC, ω; δ=1e-5, λ=0.0, kernel=JacksonKernel, N_int=NC*2, e_range=[-1.0, 1.0])
     
     ϵ_grid = collect((((0.5:N_int))/N_int * (e_range[2]-e_range[1]) .+ e_range[1])')

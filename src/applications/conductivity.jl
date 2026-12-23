@@ -6,42 +6,33 @@ include("dc_cond_util.jl")
 include("dc_cond_long.jl")
 
 """
-$(METHODLIST)
+    d_dc_cond(μ, a::Float64, E; kernel=JacksonKernel, NC=0, dE_order=0)
 
-Calculate the integrand for conductivity of an energy grid spanning `E_range`
-with `N_tilde` total points.  If `E_range` is not set,  automatically set it to
-be sightly smaller than full size.  Otherwise an explicit array of `E_grid` can
-be passed in. Don't do both.
-
-Either a) pass in a 2d array as moment and a normalization factor; 
-or b) pass in a Hamiltonian that is rescaled with an optional keyword
-`rescale_factor` that default to 1, as well as two current operators Jα and Jβ
-
-- `H_rescale_factor` is the normalization of H. Needed when μ is passed.
-
-- `NR` random vectors. Needed when H is passed
-
+Return the differential DC kernel for a square moment matrix `μ` and
+Hamiltonian scale `a`. Pass a scalar or vector of energies `E` in original
+units. The result is always a vector. Use `dE_order=1` on CPU for the
+first energy derivative.
 """
 function d_dc_cond end
 
 """
-$(METHODLIST)
+    dc_cond0(mu, a; kernel=JacksonKernel, NC=size(mu, 1))
 
-Calculate DOS and its energy derivatives (by setting `dE_order`) at zero energy.
-
-Warning: This method does not have correct normalization at the moment. 
+Evaluate the longitudinal sum in [`dc_cond_single`](@ref) at zero energy.
+This shortcut assumes equal mixed sums for orders 0 and 2 modulo 4,
+as for symmetric moments. The same normalization caveat applies.
 """
 function dc_cond0 end
 
 """
-$(METHODLIST)
+    dc_cond_single(mu, a, Ef; kernel=JacksonKernel, NC=size(mu, 1))
 
-Calculate DOS at a given energy.
+For longitudinal moments and `x = Ef/a`, sum `μ̃[n+1,m+1] * T_n(x) * T_m(x)`
+over `0:NC-1` on both axes. `μ̃` includes kernel and multiplicity weights.
+The result is divided by the Hamiltonian scale `a` once. Physical
+normalization remains unverified (see García et al., Supplement, Eq. 25).
 """
 function dc_cond_single end
-
-
-
 
 function d_dc_cond_old(μ, a::Float64; E_grid=nothing, NC::Integer=0, kernel=JacksonKernel)
     μ=complex(μ)
@@ -120,10 +111,6 @@ function _d_dc_cond_single(μtilde, H_rescale_factor::Float64, E, NC::Int64)
     return dσE
 end
 
-"""
-calculate conductivity for EF=0. Only works for longitudinal cond.
-Garcia et. al. Supp eq.25.
-"""
 function dc_cond0(mu, H_rescale_factor::Number; kernel=JacksonKernel, NC::Int64=size(mu, 1))
     mu_tilde = mu2D_apply_kernel_and_h(mu[1:NC, 1:NC], NC, kernel)
     oneone = sum(mu_tilde[1:4:NC, 1:4:NC]);
@@ -132,10 +119,6 @@ function dc_cond0(mu, H_rescale_factor::Number; kernel=JacksonKernel, NC::Int64=
     threethree = sum(mu_tilde[3:4:NC, 3:4:NC]);
     return (oneone + threethree - onethree - onethree) / H_rescale_factor # is it correct to divide by H_rescale_factor?
 end
-"""
-calculate conductivity for arbitrary EF. Only works for longitudinal cond.
-Garcia et. al. Supp eq.25.
-"""
 function dc_cond_single(mu, H_rescale_factor::Number, Ef::Number; kernel=JacksonKernel, NC::Int64=size(mu, 1))
     Ef_tilde = Ef / H_rescale_factor
     mu_tilde = maybe_to_host(mu2D_apply_kernel_and_h(mu[1:NC, 1:NC], NC, kernel))

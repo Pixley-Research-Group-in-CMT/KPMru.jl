@@ -8,7 +8,7 @@ using Logging
 $(METHODLIST)
 
 The in-place version of 1D KPM. 
-Calculate the moments μ defined in KPM. Output is saved in `mu`.
+Calculate the moments μ defined in KPM. Output is saved in `mu_all`.
 
 - `H`           -- Hamiltonian. A matrix or sparse matrix.
 
@@ -38,7 +38,7 @@ The simple version of 1D KPM that returns the moment.
 
 - `NH`          -- Integer. the size of hamiltonian
 
-- `psi_in`      -- Optional. Allow setting random vector manually.
+- `psi_in`      -- Optional. Supply unit-norm probe columns (`NH × NR`) with `NR_parallel=true`.
 
 - `force_norm`  -- If true, center and normalize supplied input vectors in place. Defaults to false.
 
@@ -54,7 +54,7 @@ $(METHODLIST)
 
 The in-place version of 1D KPM with current operator.
 Calculate the moments μ defined in KPM: Γ_n^α = Tr[J_α T_n(H)]. 
-Output is saved in `mu`.
+Output is saved in `mu_all`.
 
 - `H`           -- Hamiltonian. A matrix or sparse matrix.
 
@@ -89,7 +89,7 @@ Calculate moments Γ_n^α = Tr[J_α T_n(H)].
 
 - `NH`          -- Integer. the size of hamiltonian
 
-- `psi_in`      -- Optional. Allow setting random vector manually.
+- `psi_in`      -- Optional. Supply unit-norm probe columns (`NH × NR`) with `NR_parallel=true`.
 
 - `force_norm`  -- If true, center and normalize supplied input vectors in place. Defaults to false.
 
@@ -103,11 +103,10 @@ function kpm_1d_current end
 """
 $(METHODLIST)
 
-In place KPM2D. This is also the main building block for KPM_2D. This
-method only provide NR=1.
+In-place version of `kpm_2d` for `NR` probe pairs.
 
-Calculates `ψ0l * Tm(H) * Jβ * Tn(H) * Jα * ψ0r`.  When `ψ0r` and `ψ0l` are
-chosen to be random and identical, the output approximates `tr(Tm(H) Jβ Tn(H) Jα)`.
+Calculates `ψ0l' * Tm(H) * Jβ * Tn(H) * Jα * ψ0r`.  When `ψ0r` and `ψ0l` are
+chosen to be identical random unit vectors, the output approximates `tr(Tm(H) Jβ Tn(H) Jα) / NH`.
 The accuracy is ``\\sim O(1/sqrt(NR * NH))`` with NR repetitions. NC controls
 the energy resolution of the result.
 
@@ -127,8 +126,8 @@ Output: nothing. Result is saved on μ.
 
 - `NH` : Integer. Dimension of H, Jα and Jβ
 
-- `μ` : 2D Array of dimension (NC, NC). Results will be updated here. Any data
-will be overwritten.
+- `μ` : 2D Array of dimension (NC, NC). Only entries `μ[n+1, m+1]` selected
+by `moment_parity` are overwritten.
 
 - `psi_in` : Set `psi_in_l` and `psi_in_r`. Size is (NH, NR). The array is not updated.
 Whether the input is normalized or not, it is assumed to be intended.
@@ -147,9 +146,7 @@ of ket ``|ψr>``.
 **KWARGS**
 
 - `arr_size` : The buffer array size. Minimum is 3. Determines the number of
-left states to be kept in memory for each loop of right states. The time
-complexity is reduced from ``O(N\\times NC^2)`` to ``O(N\\times NC\\times arr\\_size)`` while space
-complexity is increased from ``O(N\\times NC)`` to ``O(N\\times NC\\times arr\\_size)``.
+left states to be kept in memory for each loop of right states.
 
 - `moment_parity` : The condition enforced on μmn. Choose from `:NONE`, `:ODD` and `:EVEN`.
 `:NONE` will calculate all μmn; `:ODD` will calculate μmn such that `mod(m+n, 2)==1`;
@@ -160,17 +157,17 @@ particle-hole symmetry to save time and increase accuracy.
 
 **working spaces KWARGS**: The following keyword args are simply providing working
 place arrays to avoid repetitive allocation and GC. They are automatically
-created if not set. However, when using `KPM_2D!` for many times, it
+created if not set. However, when using `kpm_2d!` for many times, it
 is beneficial to reuse those arrays.  CONVENTION: args with `ψ` are all
 working space arr.
 
-- `ψ0r=maybe_on_device_zeros(NH, NR)`
-- `Jψ0r=maybe_on_device_zeros(NH, NR)`
-- `JTnHJψr=maybe_on_device_zeros(NH, NR)`
-- `ψall_r=maybe_on_device_zeros(3, NH, NR)`
-- `ψ0l=maybe_on_device_zeros(NH, NR)`
-- `ψall_l=maybe_on_device_zeros(arr_size, NH, NR)`
-- `ψw=maybe_on_device_zeros(NH, NR)`
+- `ψ0r=maybe_on_device_zeros(dt_cplx, NH, NR)`
+- `Jψ0r=maybe_on_device_zeros(dt_cplx, NH, NR)`
+- `JTnHJψr=maybe_on_device_zeros(dt_cplx, NH, NR)`
+- `ψall_r=maybe_on_device_zeros(dt_cplx, NH, NR, 3)`
+- `ψ0l=maybe_on_device_zeros(dt_cplx, NH, NR)`
+- `ψall_l=maybe_on_device_zeros(dt_cplx, NH, NR, arr_size)`
+- `ψw=maybe_on_device_zeros(dt_cplx, NH, NR)`
 
 """
 function kpm_2d! end
@@ -181,12 +178,12 @@ $(METHODLIST)
 The simple version of 2D KPM that returns the moment.
 Calculate moments for 2D KPM. 
 
-Calculates `ψ0l * Tm(H) * Jβ * Tn(H) * Jα * ψ0r`.
-When ψ0r and ψ0l are chosen to be random and identical, the output approximates
-tr(Tm(H) Jβ Tn(H) Jα). The accuracy is ~ O(1/sqrt(NR * NH)). NC controls the
+Calculates `ψ0l' * Tm(H) * Jβ * Tn(H) * Jα * ψ0r`.
+When ψ0r and ψ0l are chosen to be identical random unit vectors, the output approximates
+tr(Tm(H) Jβ Tn(H) Jα) / NH. The accuracy is ~ O(1/sqrt(NR * NH)). NC controls the
 energy resolution of the result.
 
-Output: μ, a 2D array in ComplexF64. μ[n, m] is the momentum for 2D KPM.
+Output: μ, a 2D array in ComplexF64. `μ[n+1, m+1]` stores the moment of orders `n, m`.
 
 **ARGS**
 
@@ -203,7 +200,7 @@ Current operator. A sparse 2D array.
 Integer. KPM cutoff order.
 
 - `NR`
-Integer. Number of random vectors to choose from. When skipped, understood as NR=1.
+Integer. Number of random vectors to choose from.
 
 - `NH`
 Integer. Dimension of H, Jα and Jβ
@@ -213,91 +210,47 @@ Integer. Dimension of H, Jα and Jβ
 - `psi_in_l`
 
 Passes value to ψ0l. The array is not updated. Size should be
-(NH, NR) (preferred) or (NR, NH) if set.
+(NH, NR) if set.
 
 - `psi_in_r`
 
 Passes value to ψ0r. The array is not updated. Size should be 
-(NH, NR) (preferred) or (NR, NH) if set.
+(NH, NR) if set.
 
 - `psi_in`
 
 Cannot be used together with psi_in_l and psi_in_r. Sets psi_in_l=psi_in_r=psi_in if set.
 
-- `kwargs`
-
-other kwargs in KPM_2D!
+See `kpm_2d!` for `arr_size` and `moment_parity`.
 """
 function kpm_2d end
 
 
 
 """
-$(METHODLIST)
+    kpm_3d!(H, Jα, Jβ, Jγ, NC, NR, NH, μ, psi_in_l, psi_in_r; arr_size=3, verbose=0, ...)
 
-The simple version of tripple KPM that returns the moment.
-Calculate moments for tripple KPM. 
-
-Calculates `ψ0l * Tn3(H) * Jγ * Tn2(H) * Jβ * Tn1(H) * Jα * ψ0r`.
-When ψ0r and ψ0l are chosen to be random and identical, the output approximates
-tr(Tn3(H) Jγ Tn2(H) Jβ Tn1(H) Jα). The accuracy is ~ O(1/sqrt(NR * NH)). NC controls the
-energy resolution of the result.
-
-Output: μ, a 3D array in ComplexF64. μ[n3, n2, n1] is the momentum for 2D KPM.
-
-**ARGS**
-
-- `H`
-Hamiltonian. A sparse 2D array.
-
-- `Jα`
-Current operator. A sparse 2D array.
-
-- `Jβ`
-Current operator. A sparse 2D array.
-
-- `Jγ`
-Current operator. A sparse 2D array.
-
-- `NC`
-Integer. KPM cutoff order.
-
-- `NR`
-Integer. Number of random vectors to choose from. When skipped, understood as NR=1.
-
-- `NH`
-Integer. Dimension of H, Jα, Jβ and Jγ
-
-**KWARGS**
-
-- `psi_in_l`
-
-Passes value to ψ0l. The array is not updated. Size should be
-(NH, NR) (preferred) or (NR, NH) if set.
-
-- `psi_in_r`
-
-Passes value to ψ0r. The array is not updated. Size should be 
-(NH, NR) (preferred) or (NR, NH) if set.
-
-- `psi_in`
-
-Cannot be used together with psi_in_l and psi_in_r. Sets psi_in_l=psi_in_r=psi_in if set.
-
-- `kwargs`
-
-other kwargs in KPM_2D!
+Fill the complex `NC × NC × NC` buffer `μ` with [`kpm_3d`](@ref) moments
+and return `nothing`. Pass both `NH × NR` probe matrices explicitly,
+using the same matrix twice for identical probes. Workspace arrays
+provided by keyword are overwritten.
 """
 function kpm_3d! end
 
-
 """
-$(METHODLIST)
+    kpm_3d(H, Jα, Jβ, Jγ, NC, NR, NH; psi_in=nothing, arr_size=3, verbose=0, ...)
 
-TODO: add doc.
+Return a `ComplexF64` tensor of size `(NC, NC, NC)` for scaled `H` and
+three `NH × NH` operators. Entry `[n+1, m+1, p+1]` averages
+`ψl' * T_m(H) * Jγ * T_n(H) * Jβ * T_p(H) * Jα * ψr` over `NR` pairs.
+In particular, the order next to `Jα` indexes the last axis.
+
+Supply `NH × NR` columns via `psi_in` for both sides or via `psi_in_l`
+and `psi_in_r` separately. A single supplied side is reused for the other.
+Omit all probes for shared random vectors. Use `NC ≥ 2` and `arr_size ≥ 3`.
+The returned tensor alone requires `16 * NC^3` bytes.
 """
 function kpm_3d end
-
 
 kpm_1d(H, NC::Int64, NR::Int64; kwargs...) = kpm_1d(H, NC, NR, size(H)[1]; kwargs...)
 function kpm_1d(

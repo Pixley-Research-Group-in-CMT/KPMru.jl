@@ -330,35 +330,37 @@ LorentzKernels
 
 ## API overview
 
-Below is a concise list of the main public APIs provided by the package.
+Use qualified names such as `KPMru.dos` or import selected functions with
+`using KPMru: dos, normalizeH`. The links below identify the public API.
+Other helpers in the full reference are implementation details.
 
 - Moment / KPM core:
-  - `kpm_1d`, `kpm_1d!`
-  - `kpm_1d_current`, `kpm_1d_current!`
-  - `kpm_2d`, `kpm_2d!`
-  - `kpm_3d`, `kpm_3d!`
+  - [`kpm_1d`](@ref), [`kpm_1d!`](@ref)
+  - [`kpm_1d_current`](@ref), [`kpm_1d_current!`](@ref)
+  - [`kpm_2d`](@ref), [`kpm_2d!`](@ref)
+  - [`kpm_3d`](@ref), [`kpm_3d!`](@ref)
 
 - DOS / LDOS:
-  - `dos`, `dos0`
-  - `ldos_mu`
+  - [`dos`](@ref), [`dos0`](@ref)
+  - [`ldos_mu`](@ref)
 
 - Conductivity (DC / optical):
-  - `d_dc_cond`, `dc_cond0`, `dc_cond_single`
-  - `optical_cond1`, `d_optical_cond1`
-  - `optical_cond2`, `d_optical_cond2`
+  - [`d_dc_cond`](@ref), [`dc_cond0`](@ref), [`dc_cond_single`](@ref)
+  - [`optical_cond1`](@ref), [`d_optical_cond1`](@ref)
+  - [`optical_cond2`](@ref), [`d_optical_cond2`](@ref)
 
 - Nonlinear / CPGE:
-  - `cpge`, `d_cpge`
-  - Integration helpers: `Λnmp`, `Λn`, `Λnm`, `gn_R`, `gn_A`, `Δn`
+  - [`cpge`](@ref), [`d_cpge`](@ref)
+  - Integration helpers: [`Λnmp`](@ref), [`Λn`](@ref), [`Λnm`](@ref), [`gn_R`](@ref), [`gn_A`](@ref), [`Δn`](@ref)
 
 - Kernels:
-  - `JacksonKernel`, `LorentzKernels`
+  - [`JacksonKernel`](@ref), [`LorentzKernels`](@ref)
 
 - Utilities and device helpers:
-  - `wrapAdd`, `normalizeH`, `isNotBoundary`, `timestamp`
-  - device helpers: `whichcore`, `maybe_to_device`, `maybe_to_host`, `maybe_on_device_rand`, `maybe_on_device_zeros`
+  - [`wrapAdd`](@ref), [`normalizeH`](@ref), [`isNotBoundary`](@ref), [`timestamp`](@ref)
+  - device helpers: [`whichcore`](@ref), [`maybe_to_device`](@ref), [`maybe_to_host`](@ref), [`maybe_on_device_rand`](@ref), [`maybe_on_device_zeros`](@ref)
 
-For more details see the full API reference below.
+## Full reference
 
 ```@autodocs
 Modules = [KPMru]

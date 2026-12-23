@@ -2,7 +2,7 @@
 
 Kernel Polynomial Method (KPM) calculations for tight-binding Hamiltonians: density
 of states, DC conductivity, and linear and nonlinear optical response, with
-experimental CUDA support.
+optional CUDA support.
 
 [![Build Status](https://github.com/Pixley-Research-Group-in-CMT/KPMru.jl/actions/workflows/ci.yml/badge.svg)](https://github.com/Pixley-Research-Group-in-CMT/KPMru.jl/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/Pixley-Research-Group-in-CMT/KPMru.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/Pixley-Research-Group-in-CMT/KPMru.jl)
@@ -147,7 +147,7 @@ Loading both packages in either order activates the extension. KPMru uses
 the CPU when CUDA is absent or no usable device is visible. Start a fresh
 session without loading CUDA to run the CPU examples above.
 
-GPU support is experimental. The [opt-in CUDA tests](test/cuda/runtests.jl)
+The [opt-in CUDA tests](test/cuda/runtests.jl)
 compare sparse `kpm_1d` and `kpm_2d` moments, DOS and longitudinal DC response
 against CPU results and small-system spectral sums. The GPU handles the
 Chebyshev recurrence, DOS reconstruction and the `d_dc_cond` kernel at

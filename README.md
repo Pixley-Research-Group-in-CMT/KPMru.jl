@@ -10,6 +10,8 @@ optional CUDA acceleration.
 [![Julia](https://img.shields.io/badge/julia-1.10%2B-blue.svg)](https://julialang.org)
 [![DOI](https://zenodo.org/badge/314674868.svg)](https://doi.org/10.5281/zenodo.24270742)
 
+[Contributing, reporting bugs, and getting help](CONTRIBUTING.md)
+
 ## Installation
 
 KPMru supports Julia 1.10 and later. Install the registered release from

@@ -4,6 +4,8 @@ CurrentModule = KPMru
 
 # KPMru
 
+[Contributing, reporting bugs, and getting help](https://github.com/Pixley-Research-Group-in-CMT/KPMru.jl/blob/main/CONTRIBUTING.md)
+
 ```@index
 ```
 

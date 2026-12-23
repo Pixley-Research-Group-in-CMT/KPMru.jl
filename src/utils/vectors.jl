@@ -1,12 +1,13 @@
-#using CUDA
 using Statistics, LinearAlgebra
 
 """
-Normalize a collection of vectors in an (NH, NR) array `psi_in`,
-where each column (that is `psi_in[:, NRi]`) represent a separate
-vector.
+    normalize_by_col!(psi_in, NR; centering=true)
+
+Normalize the first `NR` columns of `psi_in` in place. By default, subtract
+each column's mean before dividing by its Euclidean norm. Each column must
+have nonzero norm after any centering.
 """
-function normalize_by_col(psi_in, NR; centering=true)
+function normalize_by_col!(psi_in, NR; centering=true)
     # TODO: possible GPU optimization
     for NRi in 1:NR
         psi_in_NRi = @view psi_in[:, NRi]
@@ -15,6 +16,8 @@ function normalize_by_col(psi_in, NR; centering=true)
     end
 end
 
+# Compatibility with scripts using the original mutating name.
+const normalize_by_col = normalize_by_col!
 
 """
 orthonormalize the column vectors of `A`. In-place.

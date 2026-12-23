@@ -40,7 +40,7 @@ The simple version of 1D KPM that returns the moment.
 
 - `psi_in`      -- Optional. Allow setting random vector manually.
 
-- `force_norm`  -- Boolean, Optional. Apply normalization.
+- `force_norm`  -- If true, center and normalize supplied input vectors in place. Defaults to false.
 
 - `verbose`     -- Integer. Default is 0. Enables progress bar if set `verbose=1`.
 
@@ -91,7 +91,7 @@ Calculate moments Γ_n^α = Tr[J_α T_n(H)].
 
 - `psi_in`      -- Optional. Allow setting random vector manually.
 
-- `force_norm`  -- Boolean, Optional. Apply normalization.
+- `force_norm`  -- If true, center and normalize supplied input vectors in place. Defaults to false.
 
 - `verbose`     -- Integer. Default is 0. Enables progress bar if set `verbose=1`.
 
@@ -317,8 +317,8 @@ function kpm_1d(
         if (!isnothing(psi_in_l) | !isnothing(psi_in_r))
             @assert (!isnothing(psi_in_l) & !isnothing(psi_in_r)) "must set both `psi_in_l` and `psi_in_r` or neither."
             if force_norm
-                normalize_by_col(psi_in_l, NR)
-                normalize_by_col(psi_in_r, NR)
+                normalize_by_col!(psi_in_l, NR)
+                normalize_by_col!(psi_in_r, NR)
             end
             if NR_parallel
                 kpm_1d!(H, NC, NR, NH, mu_all, psi_in_l, psi_in_r; verbose=verbose)
@@ -339,7 +339,7 @@ function kpm_1d(
     else
         @assert (isnothing(psi_in_l) & isnothing(psi_in_r)) "must either set `psi_in` or set `psi_in_l` and `psi_in_r`, but not both."
         if force_norm
-            normalize_by_col(psi_in, NR)
+            normalize_by_col!(psi_in, NR)
         end
         if NR_parallel
             kpm_1d!(H, NC, NR, NH, mu_all, psi_in; verbose=verbose)
@@ -405,7 +405,7 @@ function kpm_1d!(
     α_view_views = map(split_views, α_views) # array of CuArrays or array of SubArrays
     mu_all_views = map(i -> view(mu_all, :, i), 1:NC)
     for n=n_enum
-        chebyshev_iter_single(H, α_views[ipp], α_views[ip])
+        chebyshev_iter_single!(H, α_views[ipp], α_views[ip])
 
         broadcast_dot_1d_1d!(mu_all_views[2n-1],
                              α_view_views[ip],
@@ -429,7 +429,7 @@ function kpm_1d!(
                  kwargs...
                 )
     psi_in = exp.(maybe_on_device_rand(dt_real, NH, NR) * (2.0im * pi))
-    normalize_by_col(psi_in, NR)
+    normalize_by_col!(psi_in, NR)
     kpm_1d!(H, NC, NR, NH, mu, psi_in; kwargs...)
 end
 function kpm_1d!(
@@ -460,8 +460,8 @@ function kpm_1d_current(
         if (!isnothing(psi_in_l) | !isnothing(psi_in_r))
             @assert (!isnothing(psi_in_l) & !isnothing(psi_in_r)) "must set both `psi_in_l` and `psi_in_r` or neither."
             if force_norm
-                normalize_by_col(psi_in_l, NR)
-                normalize_by_col(psi_in_r, NR)
+                normalize_by_col!(psi_in_l, NR)
+                normalize_by_col!(psi_in_r, NR)
             end
             if NR_parallel
                 kpm_1d_current!(H,Jα, NC, NR, NH, mu_all, psi_in_l, psi_in_r; verbose=verbose)
@@ -482,7 +482,7 @@ function kpm_1d_current(
     else
         @assert (isnothing(psi_in_l) & isnothing(psi_in_r)) "must either set `psi_in` or set `psi_in_l` and `psi_in_r`, but not both."
         if force_norm
-            normalize_by_col(psi_in, NR)
+            normalize_by_col!(psi_in, NR)
         end
         if NR_parallel
             kpm_1d_current!(H,Jα, NC, NR, NH, mu_all, psi_in; verbose=verbose)
@@ -553,7 +553,7 @@ function kpm_1d_current!(
     ipp = 1
     for n=n_enum
         # Chebyshev iteration: T_{n+1}(H) = 2H T_n(H) - T_{n-1}(H)
-        chebyshev_iter_single(H, α_views[ipp], α_views[ip])
+        chebyshev_iter_single!(H, α_views[ipp], α_views[ip])
         # cannot use the moment doubling trick here.
         # Compute moments: <ψ|J_α T_{2n-1}(H)|ψ> and <ψ|J_α T_{2n}(H)|ψ>
         for NRi in 1:NR
@@ -573,7 +573,7 @@ function kpm_1d_current!(
                  kwargs...
                 )
     psi_in = exp.(maybe_on_device_rand(dt_real, NH, NR) * (2.0im * pi))
-    normalize_by_col(psi_in, NR)
+    normalize_by_col!(psi_in, NR)
     kpm_1d_current!(H, Jα, NC, NR, NH, mu, psi_in; kwargs...)
 end
 
@@ -702,7 +702,7 @@ function kpm_2d!(
             μ_rep_all = map(n -> view(μ, n, m1:m2), 1:NC) # μ should be on host!!
         end
         # loop over l
-        chebyshev_iter(H, ψall_l_views, rep_size)
+        chebyshev_iter!(H, ψall_l_views, rep_size)
 
         # loop over r
         n = 1
@@ -728,7 +728,7 @@ function kpm_2d!(
             n_enum = ProgressBar(n_enum)
         end
         for n in n_enum # TODO : save memory possible here. We do not need 3 vectors for psi 2
-            chebyshev_iter_single(H,
+            chebyshev_iter_single!(H,
                                   ψall_r_views[r_ipp(n)],
                                   ψall_r_views[r_ip(n)],
                                   ψall_r_views[r_i(n)])
@@ -738,7 +738,7 @@ function kpm_2d!(
         end
 
         # wrap around to prepare for next
-        chebyshev_iter_wrap(H, ψall_l_views, arr_size) #timed
+        chebyshev_iter_wrap!(H, ψall_l_views, arr_size) #timed
     end
 
     if mn_sym
@@ -773,7 +773,7 @@ function kpm_2d!(
 
     # random vector
     psi_in = exp.(2im*pi*maybe_on_device_rand(dt_real, NH, NR))
-    normalize_by_col(psi_in, NR)
+    normalize_by_col!(psi_in, NR)
 
     kpm_2d!(H, Jα, Jβ, NC, NR, NH, μ, psi_in; kwargs...)
     return nothing
@@ -850,7 +850,7 @@ function kpm_3d!(
         if verbose >= 1
             println("n1=$(n1) out of $(NC)")
         end
-        chebyshev_iter_single(H, ψall_r, r_ipp(n1), r_ip(n1), r_i(n1))
+        chebyshev_iter_single!(H, ψall_r, r_ipp(n1), r_ip(n1), r_i(n1))
         kpm_2d!(
                 H, Jβ, Jγ,
                 NC, NR, NH,
@@ -891,7 +891,7 @@ function kpm_3d(
    else
        @info "Using random phase as random vector"
        psi_in_l = exp.(2pi * 1im * rand(NH, NR));
-       KPMru.normalize_by_col(psi_in_l, NR)
+       KPMru.normalize_by_col!(psi_in_l, NR)
        psi_in_r = psi_in_l
    end
 

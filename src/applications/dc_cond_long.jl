@@ -48,7 +48,7 @@ function dc_long(
 
     if isnothing(psi_in)
         psi_in = exp.(maybe_on_device_rand(dt_real, size(H, 1), NR) * 2im * pi);
-        normalize_by_col(psi_in, NR)
+        normalize_by_col!(psi_in, NR)
     end
     psi_in = maybe_to_device(psi_in)
 
@@ -98,7 +98,7 @@ function dc_long(
     end
     @sync begin
         for n in n_enum # TODO : save memory possible here. We do not need 3 vectors for psi 2
-            @sync chebyshev_iter_single(H,
+            @sync chebyshev_iter_single!(H,
                                         ψall_r_views[r2_i(n)],
                                         ψall_r_views[r2_ip(n)])
             # output is stored at r2_i(n) === r2_ipp(n)

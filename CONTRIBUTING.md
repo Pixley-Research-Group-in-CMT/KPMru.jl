@@ -33,3 +33,14 @@ Update relevant tests and documentation. For numerical changes, compare
 results with an exact solution or trusted reference and explain your tolerances.
 Open a pull request against `main` describing the change, its motivation,
 and your validation results. Link any related issues.
+
+## Julia naming conventions
+
+Use `!` for functions that modify their inputs, such as `normalize_by_col!`.
+Document which arguments change, including any mutation enabled by a keyword.
+Use a leading underscore for new internal helpers, such as `_split_vector`.
+The manual's API overview identifies the public interface.
+
+Prefer descriptive ASCII names for new functions and keywords. Use mathematical
+symbols such as `μ` and `ψ` when they clarify a formula, and follow the surrounding
+code's formatting. Preserve existing public names when making style changes.

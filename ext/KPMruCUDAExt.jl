@@ -67,41 +67,41 @@ function chebyshev_lin_trans_cuda!(x_grid, n_grid, mu_tilde, Nx, Nn, y)
     return nothing
 end
 
-function KPMru.chebyshev_iter(H,
+function KPMru.chebyshev_iter!(H,
                         ψviews::Array{T} where {T <: CuArray},
                         n::Int64)
     for i in 3:n
-        KPMru.chebyshev_iter_single(H, ψviews[i-2], ψviews[i-1], ψviews[i])
+        KPMru.chebyshev_iter_single!(H, ψviews[i-2], ψviews[i-1], ψviews[i])
     end
 end
 
-function KPMru.chebyshev_iter_single(H, V_all::CuArray, i_pp_in::Int64, i_p_in::Int64)
+function KPMru.chebyshev_iter_single!(H, V_all::CuArray, i_pp_in::Int64, i_p_in::Int64)
     V_p_in = @view V_all[:, :, i_p_in]
     V_out = @view V_all[:, :, i_pp_in]
-    KPMru.chebyshev_iter_single(H, V_out, V_p_in)
+    KPMru.chebyshev_iter_single!(H, V_out, V_p_in)
     return nothing
 end
 
-function KPMru.chebyshev_iter_single(H, V_pp_in::CuArray, V_p_in::CuArray)
+function KPMru.chebyshev_iter_single!(H, V_pp_in::CuArray, V_p_in::CuArray)
     mul!(V_pp_in, H, V_p_in, 2.0+0im, -1.0+0im)
     return nothing
 end
 
-function KPMru.chebyshev_iter_single(H, V_all::CuArray, i_pp_in::Int64, i_p_in::Int64, i_out::Int64)
+function KPMru.chebyshev_iter_single!(H, V_all::CuArray, i_pp_in::Int64, i_p_in::Int64, i_out::Int64)
     (@view V_all[:, :, i_out]) .= (@view V_all[:, :, i_pp_in])
-    KPMru.chebyshev_iter_single(H, V_all, i_out, i_p_in)
+    KPMru.chebyshev_iter_single!(H, V_all, i_out, i_p_in)
 end
 
-function KPMru.chebyshev_iter_single(H, V_pp_in::CuArray, V_p_in::CuArray, V_out::CuArray)
+function KPMru.chebyshev_iter_single!(H, V_pp_in::CuArray, V_p_in::CuArray, V_out::CuArray)
     V_out .= V_pp_in
-    KPMru.chebyshev_iter_single(H, V_out, V_p_in)
+    KPMru.chebyshev_iter_single!(H, V_out, V_p_in)
 end
 
-function KPMru.chebyshev_iter_wrap(H,
+function KPMru.chebyshev_iter_wrap!(H,
                              ψviews::Array{T} where {T <: CuArray},
                              n::Int64)
-    KPMru.chebyshev_iter_single(H, ψviews[n-1], ψviews[n], ψviews[1])
-    KPMru.chebyshev_iter_single(H, ψviews[n], ψviews[1], ψviews[2])
+    KPMru.chebyshev_iter_single!(H, ψviews[n-1], ψviews[n], ψviews[1])
+    KPMru.chebyshev_iter_single!(H, ψviews[n], ψviews[1], ψviews[2])
 end
 
 function KPMru.broadcast_dot_reduce_avg_2d_1d!(target::Union{Array, SubArray},

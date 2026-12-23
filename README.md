@@ -113,6 +113,10 @@ rescaling, and physical prefactors. See the
 [nonlinear response references](https://arxiv.org/abs/1810.03732)
 and [arXiv:2312.14244](https://arxiv.org/abs/2312.14244).
 
+See the [runnable examples](examples/README.md) for graphene optical conductivity,
+magnetoelectric response and a MnBi₂Te₄ spectrum comparison. The examples
+have their own Julia environment for plotting.
+
 ## Optional GPU support
 
 CUDA is an optional dependency: CPU usage requires no extra installation.

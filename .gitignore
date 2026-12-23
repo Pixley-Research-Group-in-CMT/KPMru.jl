@@ -10,6 +10,8 @@ lcov.info
 # Resolve package and documentation dependencies from Project.toml
 /Manifest.toml
 /docs/Manifest.toml
+/examples/Manifest.toml
+/examples/figures/
 /test/cuda/Manifest.toml
 
 # Build/deps artifacts (common in packages that use BinaryBuilder/Artifacts)

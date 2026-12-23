@@ -123,17 +123,10 @@ function MnBiTeLattice(Nx::Int, Ny::Int, Nz::Int; m::Float64=0.0,
         pb3 = cellidx(x-1, y-1, z)
         pbz = cellidx(x, y, z+1)
         addHoppingMat!(curpos, curpos, T₀./2, Ind1, Ind2, Vals) 
-        #addHoppingMat!(curpos, curpos, T₀, Ind1, Ind2, Vals) 
         addHoppingMat!(pb1, curpos, T₁*bc_x^(x==Nx), Ind1, Ind2, Vals)
         addHoppingMat!(pb2, curpos, T₂*bc_y^(y==Ny), Ind1, Ind2, Vals)
         addHoppingMat!(pb3, curpos, T₃*bc_x^(x==1)*bc_y^(y==1), Ind1, Ind2, Vals)
         addHoppingMat!(pbz, curpos, T₄*bc_z^(z==Nz), Ind1, Ind2, Vals)
-        #=
-        addHoppingMat!(curpos, pb1, (T₁*bc_x^(x==Nx))', Ind1, Ind2, Vals)
-        addHoppingMat!(curpos, pb2, (T₂*bc_y^(y==Ny))', Ind1, Ind2, Vals)
-        addHoppingMat!(curpos, pb3, (T₃*bc_x^(x==1)*bc_y^(y==1))', Ind1, Ind2, Vals)
-        addHoppingMat!(curpos, pbz, (T₄*bc_z^(z==Nz))', Ind1, Ind2, Vals)
-        =#
     end
 
     Ham = sparse(Ind1, Ind2, Vals, N, N)
